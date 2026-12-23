@@ -24,8 +24,9 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 // Categories
-export async function getCategories(): Promise<Category[]> {
-  return fetchJson('/api/categories')
+export async function getCategories(includeArchived = false): Promise<Category[]> {
+  const url = includeArchived ? '/api/categories?includeArchived=true' : '/api/categories'
+  return fetchJson(url)
 }
 
 export async function createCategory(data: CreateCategoryInput): Promise<Category> {
@@ -36,8 +37,16 @@ export async function updateCategory(id: string, data: Partial<CreateCategoryInp
   return fetchJson(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
-export async function deleteCategory(id: string): Promise<void> {
-  return fetchJson(`/api/categories/${id}`, { method: 'DELETE' })
+export async function archiveCategory(id: string, archived: boolean): Promise<Category> {
+  return fetchJson(`/api/categories/${id}/archive`, {
+    method: 'PATCH',
+    body: JSON.stringify({ archived }),
+  })
+}
+
+export async function deleteCategory(id: string, force = false): Promise<{ message?: string } | void> {
+  const url = force ? `/api/categories/${id}?force=true` : `/api/categories/${id}`
+  return fetchJson(url, { method: 'DELETE' })
 }
 
 // Transactions

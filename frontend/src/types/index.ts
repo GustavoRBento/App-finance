@@ -7,6 +7,7 @@ export interface Category {
   type: TransactionType
   color: string
   icon: string
+  archived: boolean
   createdAt: string
   updatedAt: string
 }

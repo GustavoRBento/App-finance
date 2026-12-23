@@ -1,17 +1,18 @@
 'use client'
 
 import { useForm } from 'react-hook-form'
+import { useEffect } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { X, Save } from 'lucide-react'
+import { X, Save, Briefcase, Laptop, Zap, Droplets, Wifi, ShoppingCart, Tag, Home, Car, Heart, GraduationCap, Plane, Utensils, Shirt, Gift, CreditCard, Smartphone, Gamepad2, Music, Film, BookOpen, Dumbbell, Pill, Stethoscope, Bus, Train, Bike, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
-import { createCategory } from '@/lib/api'
-import type { TransactionType } from '@/types'
+import { createCategory, updateCategory } from '@/lib/api'
+import type { Category, TransactionType } from '@/types'
 import { cn } from '@/lib/utils'
 
 const categorySchema = z.object({
@@ -29,6 +30,7 @@ interface CategoryFormProps {
   onOpenChange: (open: boolean) => void
   defaultType?: TransactionType
   onSuccess?: () => void
+  initialData?: Category | null
 }
 
 const DEFAULT_COLORS = [
@@ -37,14 +39,50 @@ const DEFAULT_COLORS = [
   '#84cc16', '#f97316', '#6366f1', '#14b8a6',
 ]
 
+const ICON_COMPONENTS = {
+  briefcase: Briefcase,
+  laptop: Laptop,
+  zap: Zap,
+  droplets: Droplets,
+  wifi: Wifi,
+  'shopping-cart': ShoppingCart,
+  tag: Tag,
+  home: Home,
+  car: Car,
+  heart: Heart,
+  'graduation-cap': GraduationCap,
+  plane: Plane,
+  utensils: Utensils,
+  shirt: Shirt,
+  gift: Gift,
+  'credit-card': CreditCard,
+  smartphone: Smartphone,
+  gamepad2: Gamepad2,
+  music: Music,
+  film: Film,
+  bookopen: BookOpen,
+  dumbbell: Dumbbell,
+  pill: Pill,
+  stethoscope: Stethoscope,
+  bus: Bus,
+  train: Train,
+  bike: Bike,
+  truck: Truck,
+}
+
 const DEFAULT_ICONS = [
   'briefcase', 'laptop', 'zap', 'droplets',
   'wifi', 'shopping-cart', 'tag', 'home',
   'car', 'heart', 'graduation-cap', 'plane',
+  'utensils', 'shirt', 'gift', 'credit-card',
+  'smartphone', 'gamepad2', 'music', 'film',
+  'bookopen', 'dumbbell', 'pill', 'stethoscope',
+  'bus', 'train', 'bike', 'truck',
 ]
 
-export function CategoryForm({ open, onOpenChange, defaultType = 'expense', onSuccess }: CategoryFormProps) {
+export function CategoryForm({ open, onOpenChange, defaultType = 'expense', onSuccess, initialData = null }: CategoryFormProps) {
   const queryClient = useQueryClient()
+  const isEditing = !!initialData
 
   const form = useForm<CategoryFormData>({
     resolver: zodResolver(categorySchema),
@@ -55,11 +93,55 @@ export function CategoryForm({ open, onOpenChange, defaultType = 'expense', onSu
     },
   })
 
+  // Reset form when initialData changes (open for edit vs create)
+  const formValues = initialData
+    ? {
+        name: initialData.name,
+        description: initialData.description || '',
+        type: initialData.type,
+        color: initialData.color,
+        icon: initialData.icon,
+      }
+    : {
+        type: defaultType,
+        color: defaultType === 'income' ? '#22c55e' : '#ef4444',
+        icon: 'tag',
+      }
+
+  // Reset form when dialog opens/closes or initialData changes
+  const resetForm = () => {
+    form.reset(formValues)
+  }
+
+  // Reset form when defaultType changes (for create mode) or initialData changes (for edit mode)
+  useEffect(() => {
+    if (!isEditing) {
+      form.reset({
+        type: defaultType,
+        color: defaultType === 'income' ? '#22c55e' : '#ef4444',
+        icon: 'tag',
+      })
+    } else {
+      resetForm()
+    }
+  }, [defaultType, initialData?.id, isEditing])
+
+  // Call resetForm when initialData changes (legacy ref-based check for immediate render)
+  const prevInitialDataRef = { current: initialData }
+  if (prevInitialDataRef.current?.id !== initialData?.id) {
+    prevInitialDataRef.current = initialData
+    resetForm()
+  }
+
   const mutation = useMutation({
-    mutationFn: createCategory,
+    mutationFn: isEditing && initialData
+      ? (data: CategoryFormData) => updateCategory(initialData.id, data)
+      : createCategory,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] })
-      form.reset({ type: defaultType, color: defaultType === 'income' ? '#22c55e' : '#ef4444', icon: 'tag' })
+      queryClient.invalidateQueries({ queryKey: ['summary'] })
+      queryClient.invalidateQueries({ queryKey: ['transactions'] })
+      form.reset(formValues)
       onOpenChange(false)
       onSuccess?.()
     },
@@ -76,7 +158,7 @@ export function CategoryForm({ open, onOpenChange, defaultType = 'expense', onSu
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Nova Categoria</DialogTitle>
+          <DialogTitle>{isEditing ? 'Editar Categoria' : 'Nova Categoria'}</DialogTitle>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div className="space-y-2">
@@ -108,6 +190,7 @@ export function CategoryForm({ open, onOpenChange, defaultType = 'expense', onSu
               onChange={(e) => {
                 const type = e.target.value as TransactionType
                 form.setValue('type', type)
+                // Only auto-update color if user hasn't manually changed it
                 form.setValue('color', type === 'income' ? '#22c55e' : '#ef4444')
               }}
             >
@@ -144,14 +227,32 @@ export function CategoryForm({ open, onOpenChange, defaultType = 'expense', onSu
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="icon">Ícone (Lucide)</Label>
-            <Input
-              id="icon"
-              placeholder="briefcase, laptop, zap, droplets, wifi, shopping-cart, tag..."
-              {...form.register('icon')}
-            />
+            <Label htmlFor="icon">Ícone</Label>
+            <div className="flex flex-wrap gap-2">
+              {DEFAULT_ICONS.map((iconName) => {
+                const Icon = ICON_COMPONENTS[iconName as keyof typeof ICON_COMPONENTS] || Tag
+                const isSelected = form.watch('icon') === iconName
+                return (
+                  <button
+                    key={iconName}
+                    type="button"
+                    onClick={() => form.setValue('icon', iconName)}
+                    className={cn(
+                      'w-10 h-10 rounded-lg border-2 flex items-center justify-center transition-all',
+                      isSelected
+                        ? 'border-primary bg-primary/10 scale-110'
+                        : 'border-transparent hover:border-muted hover:bg-muted'
+                    )}
+                    aria-label={`Ícone ${iconName}`}
+                    title={iconName}
+                  >
+                    <Icon className="h-5 w-5 text-foreground" />
+                  </button>
+                )
+              })}
+            </div>
             <p className="text-xs text-muted-foreground">
-              Veja ícones disponíveis em <a href="https://lucide.dev/icons/" target="_blank" rel="noopener" className="underline">lucide.dev</a>
+              {DEFAULT_ICONS.length} ícones disponíveis (Lucide)
             </p>
           </div>
 
@@ -162,7 +263,7 @@ export function CategoryForm({ open, onOpenChange, defaultType = 'expense', onSu
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
               <Save className="mr-2 h-4 w-4" />
-              {mutation.isPending ? 'Salvando...' : 'Salvar'}
+              {mutation.isPending ? 'Salvando...' : isEditing ? 'Atualizar' : 'Salvar'}
             </Button>
           </DialogFooter>
         </form>

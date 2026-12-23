@@ -33,7 +33,7 @@ interface TransactionFormProps {
 
 export function TransactionForm({ open, onOpenChange, defaultType = 'expense', onSuccess }: TransactionFormProps) {
   const queryClient = useQueryClient()
-  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: getCategories })
+  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: () => getCategories() })
 
   const form = useForm<TransactionFormData>({
     resolver: zodResolver(transactionSchema),

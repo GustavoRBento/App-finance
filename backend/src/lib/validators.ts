@@ -10,6 +10,10 @@ export const createCategorySchema = z.object({
 
 export const updateCategorySchema = createCategorySchema.partial()
 
+export const archiveCategorySchema = z.object({
+  archived: z.boolean(),
+})
+
 export const createTransactionSchema = z.object({
   description: z.string().min(1, 'Descrição é obrigatória').max(100),
   amountCents: z.number().int().positive('Valor deve ser positivo'),
