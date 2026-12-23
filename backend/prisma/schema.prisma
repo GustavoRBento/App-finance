@@ -1,0 +1,39 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  description String?
+  type        String         // 'income' | 'expense'
+  color       String?        @default("#6366f1")
+  icon        String?        @default("tag")
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  description String
+  amountCents Int      // Valor em centavos (INTEGER)
+  type        String   // 'income' | 'expense'
+  date        DateTime @db.Date
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+  @@index([categoryId])
+  @@index([type])
+}
